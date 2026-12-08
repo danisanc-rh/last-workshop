@@ -1,104 +1,160 @@
 # Workshop: Creación de Helm Charts desde cero e integración con Argo CD
 
-## 1. Descripción del laboratorio
+## Descripción
 
-En este laboratorio aprenderemos a construir un Helm Chart desde cero, utilizando plantillas Go, valores parametrizables, condiciones y ciclos.
+Este laboratorio tiene como propósito aprender a construir un Helm Chart desde cero, comprender el funcionamiento de las plantillas Go y utilizar las principales funcionalidades de parametrización de Helm.
 
-Posteriormente, integraremos el Helm Chart con Git y Red Hat OpenShift GitOps (Argo CD) para desplegar los recursos en un clúster de OpenShift mediante GitOps.
+Posteriormente, se realizará un ejercicio independiente de integración con Red Hat OpenShift GitOps (Argo CD), utilizando un repositorio Git existente para desplegar recursos en OpenShift.
 
-## 2. Objetivos
+**Importante:** durante este laboratorio no se realizarán commits ni modificaciones en el repositorio Git utilizado por Argo CD. El Helm Chart desarrollado se trabajará localmente.
 
-Al finalizar el laboratorio, el participante estará en capacidad de:
+## Objetivos
+
+Al finalizar el laboratorio, el participante podrá:
 
 - Crear un Helm Chart desde cero.
-- Identificar y eliminar las plantillas predeterminadas.
-- Construir y utilizar archivos `_helpers.tpl`.
-- Definir valores configurables mediante `values.yaml`.
-- Implementar condiciones utilizando `if` y `else`.
-- Implementar ciclos utilizando `range`.
-- Generar manifiestos Kubernetes mediante `helm template`.
+- Eliminar las plantillas predeterminadas.
+- Construir plantillas reutilizables mediante `_helpers.tpl`.
+- Configurar valores por defecto en `values.yaml`.
+- Implementar condiciones con `if`, `else` y `and`.
+- Implementar ciclos mediante `range`.
+- Generar manifiestos Kubernetes con `helm template`.
 - Validar Charts mediante `helm lint`.
-- Publicar un Helm Chart en un repositorio Git.
-- Crear aplicaciones en Argo CD utilizando Helm.
-- Configurar sincronización automática, Prune y Self Heal.
+- Crear una aplicación desde la interfaz de Argo CD.
+- Conectar Argo CD a un repositorio Git existente.
+- Configurar Auto-Sync, Prune y Self Heal.
 - Validar el despliegue y la reconciliación de recursos.
 
-## 3. Arquitectura del laboratorio
+## Arquitectura del laboratorio
 
-El flujo de trabajo será:
+El laboratorio se divide en dos ejercicios independientes:
+
+### Ejercicio 1: Helm
 
 ```text
-Developer
+Equipo local
     |
     v
-Helm Chart
+Creación Helm Chart
     |
-    | helm lint
-    | helm template
+    +-- Chart.yaml
+    +-- values.yaml
+    +-- templates/
+          |
+          +-- _helpers.tpl
+          +-- deployment.yaml
+          +-- service.yaml
+          +-- hpa.yaml
+    |
     v
-Git Repository
+helm lint
     |
     v
-Argo CD
+helm template
     |
-    | Auto Sync
-    | Prune
-    | Self Heal
     v
-OpenShift Cluster
-    |
-    +-- Deployment
-    +-- ReplicaSet
-    +-- Pods
-    +-- Service
-    +-- HorizontalPodAutoscaler
+Validación de manifiestos
 ```
 
-## 4. Prerrequisitos
+### Ejercicio 2: Argo CD
 
-Herramientas necesarias:
-
-| Herramienta | Propósito |
-|---|---|
-| Helm 3 | Construcción y validación de Charts |
-| Git | Control de versiones |
-| oc CLI | Interacción con OpenShift |
-| OpenShift | Clúster Kubernetes |
-| OpenShift GitOps | Administración de aplicaciones mediante Argo CD |
-
-Verificar las instalaciones:
-
-```bash
-helm version
-git --version
-oc version
+```text
+Repositorio Git existente
+https://github.com/danisanc-rh/workshop-argo.git
+              |
+              v
+           Argo CD
+              |
+              v
+       OpenShift Cluster
+              |
+              +-- Deployment
+              +-- Service
+              +-- Pods
 ```
 
-Se requiere acceso al clúster de OpenShift y permisos para crear recursos en el namespace de destino.
+El segundo ejercicio utiliza los recursos que ya se encuentran en el repositorio. No se publicará el Helm Chart desarrollado en el primer ejercicio.
 
 ---
 
-# PARTE I. CREACIÓN DEL HELM CHART
+# PARTE I. PRERREQUISITOS
 
-## 5. Crear un Helm Chart
+## 1. Herramientas necesarias
 
-Ejecutamos el comando:
+Antes de comenzar, debemos verificar que contamos con las herramientas necesarias.
+
+| Herramienta | Propósito |
+|---|---|
+| Helm 3 | Crear y validar Helm Charts |
+| Git | Consultar el repositorio |
+| oc CLI | Interactuar con OpenShift |
+| OpenShift | Clúster de Kubernetes |
+| OpenShift GitOps | Administración mediante Argo CD |
+
+### 1.1. Validar Helm
+
+Ejecutar:
+
+```bash
+helm version
+```
+
+Resultado esperado: visualizar la versión instalada de Helm.
+
+### 1.2. Validar Git
+
+```bash
+git --version
+```
+
+### 1.3. Validar conexión con OpenShift
+
+```bash
+oc whoami
+oc cluster-info
+```
+
+El comando `oc whoami` debe mostrar el usuario autenticado.
+
+---
+
+# PARTE II. CREACIÓN DEL HELM CHART
+
+## 2. Crear un Helm Chart
+
+Helm proporciona el comando `helm create` para generar automáticamente la estructura de un Chart.
+
+Ejecutamos:
 
 ```bash
 helm create backend-chart
 ```
 
-Inspeccionamos la estructura:
+Este comando crea un directorio denominado `backend-chart` con los archivos y plantillas predeterminadas.
+
+Inspeccionamos su contenido:
 
 ```bash
 tree backend-chart
 ```
 
-Helm genera automáticamente diferentes plantillas y archivos de ejemplo.
+Explicación de los archivos:
 
-## 6. Eliminar las plantillas predeterminadas
+| Archivo | Descripción |
+|---|---|
+| Chart.yaml | Metadatos del Chart |
+| values.yaml | Valores configurables |
+| templates/ | Plantillas Kubernetes |
+| charts/ | Dependencias de otros Charts |
+| _helpers.tpl | Funciones y plantillas reutilizables |
 
-Eliminamos el contenido de `templates`:
+**Actividad:** identificar qué archivos fueron creados automáticamente y qué función cumple cada uno.
+
+## 3. Eliminar las plantillas predeterminadas
+
+En este ejercicio no utilizaremos las plantillas generadas automáticamente.
+
+Eliminamos su contenido:
 
 ```bash
 rm -rf backend-chart/templates/*
@@ -110,11 +166,21 @@ Verificamos:
 tree backend-chart
 ```
 
-El objetivo es construir nuestras propias plantillas sin depender de los ejemplos predeterminados.
+La carpeta `templates` debe quedar vacía.
 
-## 7. Configurar Chart.yaml
+**¿Por qué hacemos esto?**
 
-Editamos el archivo `backend-chart/Chart.yaml`:
+Queremos comprender cómo se construyen los manifiestos utilizando las funciones de Helm, sin depender de ejemplos preconstruidos.
+
+## 4. Configurar Chart.yaml
+
+Abrimos el archivo:
+
+```bash
+vi backend-chart/Chart.yaml
+```
+
+Reemplazamos su contenido:
 
 ```yaml
 apiVersion: v2
@@ -125,18 +191,34 @@ version: 0.1.0
 appVersion: "1.0.0"
 ```
 
-Conceptos:
+Explicación:
 
-- `apiVersion`: versión del formato del Chart.
+- `apiVersion`: identifica la versión del formato del Chart.
 - `name`: nombre del Chart.
-- `description`: descripción.
-- `type`: tipo de Chart.
-- `version`: versión del Chart.
-- `appVersion`: versión de la aplicación.
+- `description`: descripción del proyecto.
+- `type`: indica que se trata de una aplicación.
+- `version`: versión del Helm Chart.
+- `appVersion`: versión de la aplicación que se despliega.
 
-## 8. Configurar values.yaml
+**Validación:**
 
-Reemplazamos el contenido de `backend-chart/values.yaml`:
+```bash
+helm show chart ./backend-chart
+```
+
+Este comando permite consultar los metadatos definidos en `Chart.yaml`.
+
+## 5. Configurar values.yaml
+
+El archivo `values.yaml` permite separar la configuración de la aplicación de las plantillas.
+
+Abrimos:
+
+```bash
+vi backend-chart/values.yaml
+```
+
+Definimos:
 
 ```yaml
 nameOverride: ""
@@ -181,9 +263,22 @@ env:
     value: development
 ```
 
-Este archivo centraliza los valores que pueden ser modificados sin necesidad de cambiar las plantillas.
+Explicación de las secciones:
 
-## 9. Crear el archivo _helpers.tpl
+- `nameOverride`: permite modificar el nombre utilizado por las plantillas.
+- `deployment`: controla la creación del Deployment y sus réplicas.
+- `image`: define la imagen del contenedor.
+- `service`: controla la creación y configuración del Service.
+- `resources`: define los recursos de CPU y memoria.
+- `autoscaling`: configura el comportamiento del HPA.
+- `labels`: contiene etiquetas personalizadas.
+- `env`: contiene las variables de entorno.
+
+**Actividad:** identificar qué valores pueden modificarse sin necesidad de cambiar los archivos de templates.
+
+## 6. Crear el archivo _helpers.tpl
+
+Los helpers permiten reutilizar fragmentos de plantillas y evitar duplicar código.
 
 Creamos el archivo:
 
@@ -191,7 +286,7 @@ Creamos el archivo:
 touch backend-chart/templates/_helpers.tpl
 ```
 
-Contenido:
+Agregamos:
 
 ```yaml
 {{- define "backend-chart.name" -}}
@@ -211,19 +306,27 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 ```
 
-Conceptos:
+Explicación:
 
-| Función | Descripción |
-|---|---|
-| define | Define una plantilla reutilizable |
-| include | Invoca otra plantilla |
-| default | Establece un valor por defecto |
-| trunc | Limita la longitud de un texto |
-| trimSuffix | Elimina un sufijo |
-| quote | Agrega comillas |
-| replace | Reemplaza caracteres |
+- `define`: permite declarar una plantilla reutilizable.
+- `include`: invoca una plantilla definida anteriormente.
+- `default`: establece un valor alternativo.
+- `trunc`: limita la longitud de una cadena.
+- `trimSuffix`: elimina un sufijo.
+- `replace`: reemplaza caracteres.
+- `quote`: agrega comillas.
 
-## 10. Crear la plantilla Deployment
+En este ejemplo creamos tres helpers:
+
+1. `backend-chart.name`: obtiene el nombre del Chart o el valor personalizado.
+2. `backend-chart.fullname`: genera un nombre utilizando el nombre de la instalación y el nombre del Chart.
+3. `backend-chart.labels`: centraliza las etiquetas comunes.
+
+**Actividad:** identificar qué sucede cuando `nameOverride` tiene un valor y cuando está vacío.
+
+## 7. Crear la plantilla Deployment
+
+El Deployment será responsable de administrar los Pods de nuestra aplicación.
 
 Creamos:
 
@@ -279,21 +382,21 @@ spec:
 {{- end }}
 ```
 
-Conceptos:
+Explicación:
 
-- `.Values`: acceso a los valores configurados.
-- `.Release.Name`: nombre de la instalación.
-- `include`: reutilización de plantillas.
-- `toYaml`: conversión de estructuras a YAML.
-- `nindent`: salto de línea e indentación.
-- `if`: ejecución condicional.
-- `range`: iteración sobre listas y mapas.
+1. `if`: controla si se crea el Deployment.
+2. `include`: reutiliza los helpers.
+3. `.Values`: obtiene los valores configurados.
+4. `range`: recorre las etiquetas y variables de entorno.
+5. `toYaml`: convierte estructuras a formato YAML.
+6. `nindent`: aplica la indentación necesaria.
+7. `not`: permite comprobar que el autoscaling está deshabilitado.
 
-La condición del Deployment evita crearlo cuando `deployment.enabled` sea `false`.
+Cuando el autoscaling está habilitado, no se genera `spec.replicas`, para permitir que el HPA controle el número de réplicas.
 
-También evitamos definir `spec.replicas` cuando el autoscaling está habilitado, para no competir con el HorizontalPodAutoscaler.
+## 8. Crear la plantilla Service
 
-## 11. Crear la plantilla Service
+El Service permite exponer la aplicación dentro del clúster.
 
 Creamos:
 
@@ -324,11 +427,19 @@ spec:
 {{- end }}
 ```
 
-La condición permite controlar la creación del Service.
+Explicación:
 
-Si `service.enabled` es `false`, Helm no genera este recurso.
+La condición:
 
-## 12. Implementar ciclos con range
+```yaml
+{{- if and .Values.deployment.enabled .Values.service.enabled }}
+```
+
+Indica que el Service solamente será generado cuando ambas condiciones sean verdaderas.
+
+**Actividad:** cambiar `service.enabled` a `false` y verificar que el recurso desaparezca del renderizado.
+
+## 9. Utilizar range para recorrer variables de entorno
 
 En el Deployment utilizamos:
 
@@ -340,9 +451,9 @@ env:
   {{- end }}
 ```
 
-Esto permite recorrer los elementos definidos en `values.yaml`.
+Este ciclo permite recorrer todos los elementos de la lista definida en `values.yaml`.
 
-Ejemplo:
+Agregamos una nueva variable:
 
 ```yaml
 env:
@@ -352,9 +463,15 @@ env:
     value: development
   - name: LOG_LEVEL
     value: INFO
+  - name: JAVA_OPTS
+    value: "-Xms256m -Xmx512m"
 ```
 
-También utilizamos `range` para recorrer las etiquetas personalizadas:
+Al ejecutar `helm template`, todas las variables deben aparecer en el manifiesto generado.
+
+## 10. Utilizar range para etiquetas personalizadas
+
+En el Deployment también utilizamos:
 
 ```yaml
 {{- range $key, $value := .Values.labels }}
@@ -362,7 +479,23 @@ También utilizamos `range` para recorrer las etiquetas personalizadas:
 {{- end }}
 ```
 
-## 13. Crear la plantilla HorizontalPodAutoscaler
+Esto permite generar etiquetas dinámicamente.
+
+Ejemplo:
+
+```yaml
+labels:
+  environment: dev
+  project: helm-workshop
+  owner: middleware
+  application: backend
+```
+
+El resultado será un conjunto de etiquetas dentro del manifiesto.
+
+Las etiquetas personalizadas no deben reemplazar las etiquetas utilizadas por el selector del Deployment.
+
+## 11. Crear la plantilla HorizontalPodAutoscaler
 
 Creamos:
 
@@ -404,106 +537,21 @@ autoscaling:
   enabled: true
 ```
 
-Importante: el clúster debe disponer de métricas de recursos funcionales para que el HPA pueda calcular el consumo de CPU. En OpenShift se debe validar la disponibilidad de las métricas del clúster.
+El clúster debe disponer de métricas de CPU y los contenedores deben definir sus solicitudes de CPU para que el HPA pueda calcular la utilización.
 
 ---
 
-# PARTE II. VALIDACIÓN DEL HELM CHART
+# PARTE III. VALIDACIÓN DEL HELM CHART
 
-## 14. Ejecutar helm template
-
-Este comando permite renderizar las plantillas sin desplegar los recursos.
-
-```bash
-helm template backend-dev ./backend-chart
-```
-
-Para utilizar un archivo de valores específico:
-
-```bash
-helm template backend-dev ./backend-chart \
-  -f backend-chart/values.yaml
-```
-
-Para sobrescribir valores:
-
-```bash
-helm template backend-dev ./backend-chart \
-  --set deployment.replicaCount=3
-```
-
-Para guardar los manifiestos:
-
-```bash
-helm template backend-dev ./backend-chart \
-  > rendered.yaml
-```
-
-### Actividad 1. Validar condiciones
-
-Modificar `values.yaml`:
-
-```yaml
-service:
-  enabled: false
-```
-
-Ejecutar:
-
-```bash
-helm template backend-dev ./backend-chart
-```
-
-Validar que el Service no aparezca en el resultado.
-
-### Actividad 2. Validar valores por defecto
-
-Modificar:
-
-```yaml
-deployment:
-  replicaCount: 4
-```
-
-Ejecutar:
-
-```bash
-helm template backend-dev ./backend-chart
-```
-
-Validar que el Deployment tenga cuatro réplicas cuando el autoscaling esté deshabilitado.
-
-### Actividad 3. Validar ciclos
-
-Agregar nuevas variables de entorno y etiquetas.
-
-Comprobar que todas aparezcan en el manifiesto renderizado.
-
-### Actividad 4. Validar autoscaling
-
-Modificar:
-
-```yaml
-autoscaling:
-  enabled: true
-  minReplicas: 2
-  maxReplicas: 5
-  targetCPUUtilizationPercentage: 80
-```
-
-Validar:
-
-- Se genera el HPA.
-- El Deployment no contiene `spec.replicas`.
-- El HPA referencia el Deployment correcto.
-
-## 15. Ejecutar helm lint
+## 12. Ejecutar helm lint
 
 Ejecutamos:
 
 ```bash
 helm lint ./backend-chart
 ```
+
+Este comando analiza la estructura del Chart y detecta problemas comunes en las plantillas.
 
 Resultado esperado:
 
@@ -513,66 +561,142 @@ Resultado esperado:
 1 chart(s) linted, 0 chart(s) failed
 ```
 
-`helm lint` permite identificar errores de estructura y problemas comunes en el Chart.
+Si existen errores, debemos revisar los archivos YAML y las expresiones de Go Templates.
 
-También podemos validar la salida renderizada:
+## 13. Ejecutar helm template
+
+El comando `helm template` permite generar los manifiestos Kubernetes sin necesidad de desplegarlos.
+
+Ejecutamos:
 
 ```bash
 helm template backend-dev ./backend-chart
 ```
 
----
+El primer parámetro representa el nombre de la instalación.
 
-# PARTE III. INTEGRACIÓN CON GIT
+El segundo parámetro representa la ubicación local del Helm Chart.
 
-## 16. Publicar el Helm Chart en Git
-
-La estructura del repositorio será:
-
-```text
-helm-workshop/
-└── backend-chart/
-    ├── Chart.yaml
-    ├── values.yaml
-    └── templates/
-        ├── _helpers.tpl
-        ├── deployment.yaml
-        ├── service.yaml
-        └── hpa.yaml
-```
-
-Inicializamos Git si todavía no existe:
+Para guardar el resultado:
 
 ```bash
-git init
-git add .
-git commit -m "feat: create backend Helm chart"
+helm template backend-dev ./backend-chart \
+  > rendered.yaml
 ```
 
-Configuramos el repositorio remoto:
+Consultamos:
 
 ```bash
-git remote add origin <REPOSITORY_URL>
+cat rendered.yaml
 ```
 
-Publicamos:
+## 14. Validar condiciones
+
+Modificamos:
+
+```yaml
+service:
+  enabled: false
+```
+
+Ejecutamos:
 
 ```bash
-git branch -M main
-git push -u origin main
+helm template backend-dev ./backend-chart
 ```
 
-**Datos necesarios:**
+Validamos que el Service no aparezca.
 
-- URL del repositorio.
-- Rama: `main`.
-- Ruta del Chart: `backend-chart`.
+Posteriormente, restauramos:
+
+```yaml
+service:
+  enabled: true
+```
+
+## 15. Validar valores por defecto
+
+Modificamos:
+
+```yaml
+deployment:
+  replicaCount: 4
+```
+
+Ejecutamos:
+
+```bash
+helm template backend-dev ./backend-chart
+```
+
+Validamos que el Deployment tenga cuatro réplicas.
+
+## 16. Validar autoscaling
+
+Modificamos:
+
+```yaml
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+```
+
+Ejecutamos:
+
+```bash
+helm template backend-dev ./backend-chart
+```
+
+Validamos:
+
+- Se genera el HPA.
+- El Deployment no contiene `spec.replicas`.
+- El HPA referencia el Deployment correcto.
+
+## 17. Validar el Chart completo
+
+Ejecutamos:
+
+```bash
+helm lint ./backend-chart
+
+helm template backend-dev ./backend-chart
+```
+
+Al finalizar, debemos tener un Chart funcional y validado localmente.
 
 ---
 
 # PARTE IV. INTEGRACIÓN CON ARGO CD
 
-## 17. Ingresar a Argo CD
+## 18. Identificar el repositorio Git
+
+Para este ejercicio utilizaremos el siguiente repositorio:
+
+**Repositorio:**
+
+https://github.com/danisanc-rh/workshop-argo.git
+
+Este repositorio será la fuente de configuración que consumirá Argo CD.
+
+No realizaremos commits, modificaciones ni publicaciones desde el laboratorio.
+
+Antes de crear la aplicación debemos identificar:
+
+- La rama principal del repositorio.
+- El directorio que contiene los manifiestos o el Helm Chart.
+- El namespace de destino.
+- Los recursos que serán desplegados.
+
+El campo Path de Argo CD debe apuntar al directorio correcto.
+
+Si el repositorio contiene manifiestos Kubernetes, Argo CD los detectará como recursos YAML.
+
+Si contiene un Helm Chart, debemos apuntar al directorio que contiene `Chart.yaml`.
+
+## 19. Ingresar a Argo CD
 
 Accedemos a la consola de OpenShift.
 
@@ -590,30 +714,34 @@ oc get routes -n openshift-gitops
 
 Identificamos la ruta de Argo CD y accedemos desde el navegador.
 
-## 18. Crear una aplicación en Argo CD
+Nos autenticamos utilizando las credenciales correspondientes.
+
+## 20. Crear una aplicación en Argo CD
 
 En la consola de Argo CD:
 
 1. Ingresar a Applications.
 2. Seleccionar New App.
-3. Configurar los parámetros.
+3. Configurar los parámetros de la aplicación.
 
 | Parámetro | Valor |
 |---|---|
 | Application Name | backend-dev |
 | Project | default |
 | Sync Policy | Automatic |
-| Repository URL | `<REPOSITORY_URL>` |
-| Revision | main |
-| Path | backend-chart |
+| Repository URL | https://github.com/danisanc-rh/workshop-argo.git |
+| Revision | Rama principal del repositorio |
+| Path | Directorio que contiene los recursos |
 | Cluster URL | https://kubernetes.default.svc |
 | Namespace | backend-dev |
 
-Si el repositorio es privado, debemos configurarlo previamente en Argo CD con sus credenciales.
+**Importante:** los valores de Revision y Path deben corresponder con la estructura real del repositorio. No debemos asumir que la rama se llama `main` ni que los manifiestos están en la raíz.
 
-## 19. Configurar sincronización automática
+Si el repositorio es privado, primero debemos registrar sus credenciales en Argo CD.
 
-En la configuración de la aplicación habilitamos:
+## 21. Configurar sincronización automática
+
+En la sección SYNC POLICY habilitamos:
 
 ### Automatic Sync
 
@@ -621,27 +749,33 @@ Permite que Argo CD sincronice automáticamente los cambios detectados en Git.
 
 ### Prune
 
-Permite eliminar los recursos que ya no están definidos en el repositorio Git.
+Permite eliminar los recursos que ya no se encuentran definidos en el repositorio.
 
 ### Self Heal
 
-Permite corregir modificaciones realizadas directamente sobre los recursos del clúster, restaurando el estado definido en Git.
+Permite corregir modificaciones manuales realizadas directamente sobre los recursos del clúster.
 
 ### Create Namespace
 
-Permite crear automáticamente el namespace de destino si todavía no existe.
+Permite crear automáticamente el namespace de destino cuando todavía no existe.
 
-La opción `CreateNamespace=true` se configura como un Sync Option de la aplicación.
+Se configura mediante la opción de sincronización:
+
+```yaml
+CreateNamespace=true
+```
 
 Finalmente, hacemos clic en Create.
 
-Nota: el controlador de Argo CD debe tener permisos para crear recursos en el namespace de destino.
-
-## 20. Desplegar los recursos
+## 22. Desplegar los recursos
 
 Ingresamos a la aplicación `backend-dev`.
 
-Verificamos los recursos detectados y esperamos la sincronización.
+Verificamos que Argo CD haya identificado los recursos.
+
+Si Auto-Sync está habilitado, esperamos la sincronización automática.
+
+También podemos ejecutar Sync manualmente.
 
 El resultado esperado es:
 
@@ -651,7 +785,7 @@ El resultado esperado es:
 | ReplicaSet | Healthy |
 | Pods | Running |
 | Service | Healthy |
-| HPA | Healthy, si está habilitado |
+| HPA | Healthy, si existe |
 
 Consultamos desde OpenShift:
 
@@ -665,35 +799,25 @@ Consultamos los recursos:
 oc get all -n backend-dev
 ```
 
-Consultamos el Deployment:
-
-```bash
-oc get deployments -n backend-dev
-```
-
-Consultamos los Pods:
-
-```bash
-oc get pods -n backend-dev
-```
-
 ---
 
-# PARTE V. PRUEBAS DE GITOPS
+# PARTE V. VALIDACIÓN DE GITOPS
 
-## 21. Validar Self Heal
+## 23. Prueba de Self Heal
 
-Objetivo: comprobar que Argo CD restaura el estado definido en Git cuando un recurso es modificado manualmente.
+**Objetivo:** comprobar que Argo CD restaura el estado definido en Git cuando se realiza una modificación manual en OpenShift.
 
 ### Procedimiento
 
-Primero consultamos el Deployment:
+Primero consultamos los Deployments:
 
 ```bash
 oc get deployments -n backend-dev
 ```
 
-Identificamos su nombre y modificamos las réplicas:
+Identificamos el nombre del Deployment.
+
+Modificamos manualmente el número de réplicas:
 
 ```bash
 oc scale deployment <DEPLOYMENT_NAME> \
@@ -702,68 +826,45 @@ oc scale deployment <DEPLOYMENT_NAME> \
 
 Ingresamos a Argo CD.
 
-Verificamos que detecte la diferencia entre el estado deseado y el estado real.
+Observamos cómo detecta la diferencia entre el estado deseado y el estado real.
 
-Con Self Heal habilitado, Argo CD debe restaurar el número de réplicas definido en Git.
+Con Self Heal habilitado, Argo CD debe restaurar el estado definido en Git.
 
 ### Resultado esperado
 
-El Deployment recupera la configuración definida en `values.yaml`.
+El número de réplicas vuelve a coincidir con la configuración del repositorio.
 
-## 22. Validar Prune
+Nota: la prueba debe realizarse sobre un recurso que esté definido en Git y cuyo campo modificado esté controlado por Argo CD.
 
-Objetivo: comprobar que Argo CD elimina recursos que fueron retirados del repositorio Git.
+## 24. Prueba de Prune
+
+**Objetivo:** comprobar que Argo CD elimina recursos que fueron retirados de la configuración Git.
 
 ### Procedimiento
 
-Eliminamos el archivo del Service:
+Para esta prueba seleccionamos un recurso que ya exista en el repositorio y que sea seguro retirar durante el laboratorio.
+
+Eliminamos temporalmente su definición del repositorio utilizando la interfaz de GitHub o un cambio previamente preparado por el responsable del workshop.
+
+No realizamos esta modificación desde el equipo local ni publicamos nuestro Helm Chart.
+
+Esperamos que Argo CD detecte el cambio.
+
+Con Prune habilitado, el recurso debe ser eliminado del clúster.
+
+Validamos:
 
 ```bash
-git rm backend-chart/templates/service.yaml
-```
-
-Realizamos commit:
-
-```bash
-git commit -m "test: remove service resource"
-```
-
-Publicamos los cambios:
-
-```bash
-git push origin main
-```
-
-Esperamos la sincronización automática de Argo CD.
-
-Consultamos los Services:
-
-```bash
-oc get services -n backend-dev
+oc get all -n backend-dev
 ```
 
 ### Resultado esperado
 
-El Service administrado por Argo CD desaparece del namespace.
+El recurso retirado de Git deja de existir en OpenShift.
 
-### Restaurar el recurso
+**Importante:** esta prueba requiere que exista un recurso que podamos retirar de la fuente Git. Si no se permite modificar el repositorio compartido, podemos observar la funcionalidad con una aplicación de demostración preparada previamente.
 
-Restauramos el archivo:
-
-```bash
-git revert HEAD
-git push origin main
-```
-
-Argo CD debe detectar nuevamente el recurso y desplegarlo.
-
-**Precaución:** Prune elimina recursos del clúster. Antes de habilitarlo en producción, se deben revisar las consecuencias de eliminar cada recurso administrado.
-
----
-
-# PARTE VI. CRITERIOS DE APROBACIÓN
-
-## 23. Validación del laboratorio
+## 25. Criterios de aprobación
 
 | Actividad | Criterio de aprobación |
 |---|---|
@@ -772,60 +873,49 @@ Argo CD debe detectar nuevamente el recurso y desplegarlo.
 | Helpers | Plantillas reutilizables funcionales |
 | Values | Valores configurables correctamente |
 | Condiciones | Recursos habilitados y deshabilitados |
-| Ciclos | Variables y etiquetas generadas correctamente |
-| Helm Template | Manifiestos renderizados correctamente |
-| Helm Lint | Chart sin errores de validación |
-| Git | Chart publicado correctamente |
-| Argo CD | Aplicación creada desde Git |
-| Auto Sync | Cambios de Git sincronizados |
-| Prune | Recursos eliminados al retirarlos de Git |
-| Self Heal | Cambios manuales revertidos |
+| Ciclos | Variables y etiquetas generadas |
+| Helm Template | Manifiestos renderizados |
+| Helm Lint | Chart validado sin errores |
+| Argo CD | Aplicación creada correctamente |
+| Git | Repositorio configurado como fuente |
+| Auto-Sync | Sincronización automática habilitada |
+| Prune | Eliminación de recursos obsoletos |
+| Self Heal | Reconciliación de modificaciones manuales |
 | OpenShift | Recursos desplegados correctamente |
 
-## 24. Estructura final del proyecto
-
-```text
-helm-workshop/
-└── backend-chart/
-    ├── Chart.yaml
-    ├── values.yaml
-    └── templates/
-        ├── _helpers.tpl
-        ├── deployment.yaml
-        ├── service.yaml
-        └── hpa.yaml
-```
-
-## 25. Comandos de referencia
+## 26. Comandos de referencia
 
 | Comando | Descripción |
 |---|---|
-| `helm create` | Crear un Helm Chart |
-| `helm lint` | Validar la estructura del Chart |
-| `helm template` | Renderizar las plantillas |
+| `helm create` | Crear Helm Chart |
+| `helm lint` | Validar Chart |
+| `helm template` | Renderizar plantillas |
 | `helm show values` | Consultar valores |
 | `helm show chart` | Consultar metadatos |
-| `helm install` | Instalar un Chart |
-| `helm upgrade` | Actualizar una instalación |
-| `helm uninstall` | Desinstalar una aplicación |
+| `helm install` | Instalar Chart localmente |
+| `helm upgrade` | Actualizar instalación |
 | `oc get applications` | Consultar aplicaciones Argo CD |
 | `oc get pods` | Consultar Pods |
 | `oc get deployments` | Consultar Deployments |
+| `oc get services` | Consultar Services |
 
-## 26. Documentación oficial
+## 27. Documentación oficial
 
-- [Helm Documentation](https://helm.sh/docs/)
-- [Helm Chart Templates](https://helm.sh/docs/chart_template_guide/)
-- [Helm Best Practices](https://helm.sh/docs/chart_best_practices/)
-- [Helm Lint](https://helm.sh/docs/helm/helm_lint/)
-- [Helm Template](https://helm.sh/docs/helm/helm_template/)
-- [Argo CD Documentation](https://argo-cd.readthedocs.io/en/stable/)
-- [Argo CD Automated Sync](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)
-
----
+- https://helm.sh/docs/
+- https://helm.sh/docs/chart_template_guide/
+- https://helm.sh/docs/chart_best_practices/
+- https://helm.sh/docs/helm/helm_lint/
+- https://helm.sh/docs/helm/helm_template/
+- https://argo-cd.readthedocs.io/en/stable/
+- https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/
 
 ## Resultado final
 
-Al completar este laboratorio, el participante habrá construido un Helm Chart desde cero, implementado funcionalidades de parametrización y reutilización de plantillas, y desplegado una aplicación en OpenShift mediante Argo CD.
+Al completar el laboratorio, el participante habrá construido un Helm Chart desde cero y comprendido el uso de las principales funcionalidades de las plantillas Helm.
 
-Además, habrá comprobado cómo funcionan los principios fundamentales de GitOps: estado deseado, sincronización automática, eliminación de recursos obsoletos y reconciliación del estado real del clúster.
+Adicionalmente, habrá creado una aplicación en Argo CD utilizando un repositorio Git existente, configurado políticas de sincronización automática y validado los mecanismos de Prune y Self Heal.
+
+El laboratorio permite comprender dos capacidades complementarias:
+
+- Helm como herramienta de empaquetado y parametrización de aplicaciones Kubernetes.
+- Argo CD como herramienta de despliegue declarativo y reconciliación continua mediante GitOps.
